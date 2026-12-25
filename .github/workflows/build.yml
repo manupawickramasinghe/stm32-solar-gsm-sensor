@@ -44,71 +44,31 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Cache Arduino CLI
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.arduino15
-            ~/Arduino
-          key: ${{ runner.os }}-arduino-${{ hashFiles('.github/workflows/build.yml') }}
-          restore-keys: |
-            ${{ runner.os }}-arduino-
-
-      - name: Install Arduino CLI
+      - name: Install ARM GCC
         run: |
-          mkdir -p "$HOME/arduino-cli"
-          cd "$HOME/arduino-cli"
-          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=. sh
-          echo "$HOME/arduino-cli" >> $GITHUB_PATH
-          ./arduino-cli version
+          sudo apt-get update -q
+          sudo apt-get install -y -q gcc-arm-none-eabi libnewlib-arm-none-eabi
 
-      - name: Install STM32 core and required libraries
-        run: |
-          # Initialize arduino-cli config with STM32 URL
-          arduino-cli config init --overwrite
-          arduino-cli config set board_manager.additional_urls https://raw.githubusercontent.com/stm32duino/BoardManagerFiles/main/package_stmicroelectronics_index.json
-          
-          # Update indexes and install STM32 core
-          arduino-cli core update-index --verbose
-          arduino-cli core search stm32 --verbose
-          # Pinned: core 3.x made arduino::HardwareSerial abstract, so the
-          # HardwareSerial(rx, tx) constructor used for the SIM800L no longer builds.
-          arduino-cli core install "STMicroelectronics:stm32@2.12.0" --verbose
-          
-          # Install required libraries
-          arduino-cli lib install "DHT sensor library@1.4.6" --verbose
-          arduino-cli lib install "Adafruit Unified Sensor" --verbose
-          arduino-cli lib install "OneWire" --verbose
-          arduino-cli lib install "DallasTemperature" --verbose
-          arduino-cli lib install "PubSubClient" --verbose
-          
-          # Verify library installations
-          arduino-cli lib list
-          
-          # List installed components for verification
-          echo "=== Installed Cores ==="
-          arduino-cli core list
-          echo "=== Available Boards ==="
-          arduino-cli board listall "STMicroelectronics:stm32"
-          echo "=== Installed Libraries ==="
-          arduino-cli lib list
+      - name: Logic tests
+        working-directory: Firmware/solar-gsm-stm32cubeide
+        run: make test
 
-      - name: Compile Firmware
+      - name: Compile firmware
+        working-directory: Firmware/solar-gsm-stm32cubeide
         run: |
-          cd Firmware/sms-stm32
-          # Compile for Blue Pill (STM32F103C8)
-          arduino-cli compile \
-            --fqbn "STMicroelectronics:stm32:GenF1:pnum=BLUEPILL_F103C8,upload_method=swdMethod,xserial=generic,usb=none,xusb=FS,opt=osstd,rtlib=nano" \
-            --output-dir . \
-            --verbose \
-            sms-stm32.ino
-          
-          # Create release directory and copy binary
+          make -j2
+          make -j2 DEBUG=1 PHONES=1
           mkdir -p ../../release-files
-          cp sms-stm32.ino.bin ../../release-files/sms-stm32-bluepill.bin
-          cp sms-stm32.ino.elf ../../release-files/sms-stm32-bluepill.elf
-          cp sms-stm32.ino.hex ../../release-files/sms-stm32-bluepill.hex
-          cp sms-stm32.ino.map ../../release-files/sms-stm32-bluepill.map
+          for e in bin hex elf map; do
+            cp build/Release/solar-gsm-stm32cubeide.$e ../../release-files/solar-gsm-firmware.$e
+          done
+
+      - name: Run the firmware on an emulated STM32F103
+        working-directory: Firmware/solar-gsm-stm32cubeide
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install -q unicorn==2.1.4 pyelftools
+          /tmp/venv/bin/python Tests/emulator/run.py build/Debug-test/solar-gsm-stm32cubeide.elf
 
       - name: Upload Release Assets
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -118,10 +78,10 @@ jobs:
         with:
           tag_name: release-${{ github.sha }}
           files: |
-            release-files/sms-stm32-bluepill.bin
-            release-files/sms-stm32-bluepill.hex
-            release-files/sms-stm32-bluepill.map
-            release-files/sms-stm32-bluepill.elf
+            release-files/solar-gsm-firmware.bin
+            release-files/solar-gsm-firmware.hex
+            release-files/solar-gsm-firmware.map
+            release-files/solar-gsm-firmware.elf
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v7

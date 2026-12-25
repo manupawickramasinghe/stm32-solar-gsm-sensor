@@ -1,0 +1,9 @@
+build/
+Debug/
+Release/
+__pycache__/
+.metadata/
+.settings/
+*.launch
+# real phone numbers stay out of the public repository
+App/Inc/phone_numbers.h

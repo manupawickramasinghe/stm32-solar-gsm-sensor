@@ -9,7 +9,7 @@ This project is designed for remote environmental monitoring. It periodically re
   - DS18B20 waterproof temperature sensor
   - FC-28 soil moisture sensor
   - MQ2 gas sensor
-  - 4-position DIP switch for enabling/disabling individual sensors
+  - 5-position DIP switch for enabling/disabling individual sensors and MQTT
 
 - **GSM Connectivity**: Uses a SIM800L module to connect to the cellular network for sending and receiving SMS messages.
 
@@ -23,7 +23,7 @@ This project is designed for remote environmental monitoring. It periodically re
 
 - **Network Timestamp**: Fetches the current date and time from the cellular network and includes it in every SMS report for accurate logging.
 
-- **Persistent Counter**: Uses Flash memory emulation (since the STM32F103C8T6 does not have built-in EEPROM) to save its reading counter, ensuring it can resume its cycle even after a power loss or reset.
+- **Deep Sleep**: Between readings the STM32 is in Standby mode and every sensor and the modem are switched off. Averages and counter survive in the backup registers.
 
 - **Remote Control via SMS**: Comprehensive SMS command system for remote configuration and monitoring.
 
@@ -32,7 +32,7 @@ This project is designed for remote environmental monitoring. It periodically re
 
 - **GSM Module**: SIM800L module (ensure it comes with a spring antenna and a valid 2G SIM card).
 
-- **DIP Switch**: 4-position DIP switch for sensor selection.
+- **DIP Switch**: 5-position DIP switch for sensors and MQTT.
 
 - **Sensors**:
   - DHT11 Temperature and Humidity Sensor (Pin: PB1)
@@ -41,205 +41,60 @@ This project is designed for remote environmental monitoring. It periodically re
   - MQ2 Gas Sensor (Analog Pin: PA4)
 
 - **Pin Assignments for DIP Switches**:
-  - DIP Switch 1 (DHT11): PC13
-  - DIP Switch 2 (DS18B20): PC14  
-  - DIP Switch 3 (Soil Moisture): PC15
-  - DIP Switch 4 (MQ2 Gas): PB12
+  - DIP Switch 1 (DHT11): PB12
+  - DIP Switch 2 (DS18B20): PB13
+  - DIP Switch 3 (Soil Moisture): PB14
+  - DIP Switch 4 (MQ2 Gas): PB15
+  - DIP Switch 5 (MQTT): PA8
 
 - **Programmer**: FTDI FT232RL USB-to-Serial adapter for flashing the firmware.
 
 - **Power Supply**:
   - A stable power source for the SIM800L is critical. A 3.7V LiPo battery or a dedicated buck converter capable of supplying at least 2A peak current is highly recommended. Powering the SIM800L directly from the Blue Pill's 3.3V pin will cause instability.
 
-## Software & Setup (Arduino IDE)
-This project is built using the Arduino IDE with the official STM32 core.
+## Firmware
+The firmware is an STM32CubeIDE project in [`Firmware/solar-gsm-stm32cubeide`](Firmware/solar-gsm-stm32cubeide). Its README has the build and flashing steps, the energy rules, the pin list and the tests. In short:
 
-1. **Install Arduino IDE**
-   If you don't have it, download and install the latest version of the Arduino IDE.
+1. Copy `App/Inc/phone_numbers.example.h` to `App/Inc/phone_numbers.h` and enter your phone numbers. Git ignores that file.
+2. Import the folder in STM32CubeIDE, choose the **Release** configuration and build.
+3. Flash it with an ST-Link, or over the serial bootloader on PA9 and PA10 with BOOT0 high.
 
-2. **Install STM32 Board Support**
-   Open the Arduino IDE.
-
-   Go to `File > Preferences`.
-
-   In the "Additional boards manager URLs" field, paste the following URL:
-
-   ```
-   https://github.com/stm32duino/BoardManagerFiles/raw/main/package_stmicroelectronics_index.json
-   ```
-
-   Go to `Tools > Board > Boards Manager...`.
-
-   Search for "STM32 MCU based boards" and install the package by STMicroelectronics.
-
-3. **Install Required Libraries**
-   You need to install three libraries for the sensors.
-
-   Go to `Tools > Manage Libraries...`.
-
-   Search for and install each of the following libraries:
-
-   - DHT sensor library by Adafruit
-
-   - OneWire by Paul Stoffregen
-
-   - DallasTemperature by Miles Burton
-
-4. **Configure the Code**
-   Open the `.ino` sketch file in the Arduino IDE.
-
-   Modify the `phoneNumbers` array to include the recipient phone numbers you want to send the SMS reports to. Make sure to use the international format (e.g., +94...).
-
-   ```cpp
-   String phoneNumbers[] = {"+94719593248", "+94719751003"};
-   ```
-
-## Flashing the Firmware (Manual Upload)
-Since this project uses an FTDI adapter, you cannot use the standard "Upload" button in the Arduino IDE. You must compile the binary and flash it manually using a command-line tool.
-
-### Step 1: Compile and Export the Binary
-In the Arduino IDE, select the correct board settings:
-
-- `Tools > Board: "STM32 MCU based boards" > "Generic STM32F1 series"`
-
-- `Tools > Board part number: "Bluepill F103C8"`
-
-- `Tools > Upload method: "STM32CubeProgrammer (Serial)"`
-
-Go to `Sketch > Export compiled Binary`. This will compile your code and create a `.hex` and `.bin` file in the sketch folder.
-
-### Step 2: Install stm32flash
-This is a lightweight, reliable tool for flashing STM32 devices via UART.
-
-Open a terminal on your Linux machine and run:
-
-```bash
-sudo apt update
-sudo apt install stm32flash
-```
-
-### Step 3: Set Up Hardware for Flashing
-This is the most critical part. You must put the STM32 into its hardware bootloader mode.
-
-- **Set Jumpers**:
-
-  - Set the `BOOT0` jumper to the '1' position (HIGH).
-
-  - Set the `BOOT1` jumper to the '0' position (LOW).
-
-- **Wire the FTDI Adapter**:
-
-  - FTDI GND -> STM32 GND
-
-  - FTDI TX -> STM32 PA10 (RX1)
-
-  - FTDI RX -> STM32 PA9 (TX1)
-
-- **Connect and Reset**: Connect the FTDI adapter to your computer. Now, press the RESET button on the Blue Pill board. The board is now waiting for programming commands.
-
-### Step 4: Fix Serial Port Permissions (One-Time Setup)
-On Linux, your user needs permission to access serial devices.
-
-Add your user to the dialout group:
-
-```bash
-sudo usermod -a -G dialout $USER
-```
-
-IMPORTANT: For this change to take effect, you must log out and log back in or reboot your computer.
-
-### Step 5: Flash the Firmware
-Open a terminal and navigate to your Arduino sketch directory where the `.bin` file was exported.
-
-Run the `stm32flash` command:
-
-```bash
-stm32flash -b 115200 -w YourSketchName.ino.bin -v -g 0x0 /dev/ttyUSB0
-```
-
-- `-b 115200`: Sets the baud rate for reliable communication.
-
-- `-w YourSketchName.ino.bin`: Specifies the binary file to write.
-
-- `-v`: Verifies the flash after writing.
-
-- `-g 0x0`: Starts execution from the beginning of the flash memory after programming.
-
-- `/dev/ttyUSB0`: The serial port of your FTDI adapter.
-
-### Step 6: Run the Application
-Disconnect the power.
-
-Set the `BOOT0` jumper back to the '0' position.
-
-Reconnect power or press the RESET button.
-
-The board will now boot into your application. You can open the Arduino IDE's Serial Monitor at 9600 baud to see the debug output.
-
-## Code Explanation
-- **Configuration (`#define`)**: All hardware pins, timing delays, and operational thresholds are defined at the top of the file for easy configuration.
-
-- **setup()**: This function runs once on startup. It initializes the serial ports for debugging, starts the DHT and DS18B20 sensors, and crucially, initializes the SIM800L module with a series of AT commands to prepare it for sending SMS. It also reads the last known `smsCounter` value from the EEPROM.
-
-- **loop()**: This is the main operational cycle.
-
-  - It first ensures the GSM module is initialized and ready.
-
-  - It reads the current temperature and humidity from both sensors.
-
-  - The readings are added to summing variables (`dhtHumSum`, `dhtTempSum`, etc.).
-
-  - A counter (`smsCounter`) is incremented and saved to the EEPROM.
-
-  - It checks if `smsCounter` has reached the `SMS_SEND_THRESHOLD` (e.g., 12).
-
-  - If the threshold is met, it calculates the averages, fetches a network timestamp, formats the SMS message, and sends it to all phone numbers in the `phoneNumbers` array.
-
-  - Finally, it resets the summing variables and the `smsCounter` back to zero and waits for 5 minutes (`MAIN_LOOP_CYCLE_DELAY`) before starting the next cycle.
-
-- **GSM Helper Functions**: Functions like `sendSMS()`, `getGsmTimestamp()`, and `handleSim800lInput()` abstract the complexity of communicating with the SIM800L module.
+The earlier Arduino sketches are in `Firmware/OLD`. The last one, `sms-stm32`, belongs to the old `single-layer-modules` board, whose pins are different.
 
 ## DIP Switch Configuration
-The system uses a 5-position DIP switch to enable/disable individual sensors and MQTT publishing:
+A 5-position DIP switch turns sensors and MQTT on or off:
 
-- **DIP Switch 1 (PC13)**: DHT11 Temperature & Humidity Sensor
-- **DIP Switch 2 (PC14)**: DS18B20 Waterproof Temperature Sensor  
-- **DIP Switch 3 (PC15)**: FC-28 Soil Moisture Sensor
-- **DIP Switch 4 (PB12)**: MQ2 Gas Sensor
-- **DIP Switch 5 (PB13)**: MQTT Publishing to test.mosquitto.org
+- **DIP Switch 1 (PB12)**: DHT11 temperature and humidity sensor
+- **DIP Switch 2 (PB13)**: DS18B20 waterproof temperature sensor
+- **DIP Switch 3 (PB14)**: FC-28 soil moisture sensor
+- **DIP Switch 4 (PB15)**: MQ2 gas sensor, needs outside 5 V
+- **DIP Switch 5 (PA8)**: MQTT publishing to test.mosquitto.org
 
-**Switch Logic**: 
-- Switch DOWN (pulled to ground) = Feature ENABLED
-- Switch UP (pulled high) = Feature DISABLED
-
-**Important**: The system reads DIP switches only during startup/boot. To change sensor or MQTT configuration, modify the DIP switches and restart the system. Only enabled sensors are read and included in SMS reports. If MQTT is enabled, data will be published to test.mosquitto.org after SMS transmission.
+A closed switch (to ground) means on. The switches are read at every wake-up, so a change counts from the next reading.
 
 ## SMS Commands
-The system supports remote configuration and monitoring via SMS commands. Send these commands to the SIM card phone number:
+Text these to the board's SIM card. Only the stored phone numbers are obeyed; texts from anyone else are deleted without an answer. The modem is off between reports, so answers come at the next check-in, normally within the hour, or right away after a press of the check-in button.
 
 ### Configuration Commands
-- **`NUMSETA +1234567890`**: Set phone number A
-- **`NUMSETB +1234567890`**: Set phone number B  
-- **`NUMSETC +1234567890`**: Set phone number C
-- **`SETID 12345`**: Set customer ID (max 9 characters)
+- **`NUMSETA +94700000001`**, **`NUMSETB ...`**, **`NUMSETC ...`**: set phone number A, B or C
+- **`SETID FARM01`**: set the customer ID (1 to 9 letters, digits, `-` or `.`)
 
 ### Status Commands
-- **`STATUS`**: Get current configuration, enabled sensors, and MQTT status
-- **`TEST`**: Simple connectivity test
-- **`SENSOR`**: Get current real-time sensor readings from enabled sensors
-- **`MQTT`**: Test MQTT publishing (if MQTT enabled)
+- **`STATUS`**: configuration, enabled sensors and supercapacitor voltage
+- **`TEST`**: simple connectivity test
+- **`SENSOR`**: current sensor readings
+- **`MQTT`**: test MQTT publishing (if enabled)
 
 ### Example SMS Responses
-- **STATUS**: `ID:12345 A:+94719593248 B:+94719751003 C:+94768378406 Sensors: DHT DS18B20 SOIL MQTT`
-- **SENSOR**: `ID:12345 Current: DHT H:65.2% T:28.4C; DS18B20:27.8C; Soil:45.3%;`
-- **MQTT**: `ID:12345 MQTT test publish initiated`
+- **STATUS**: `2026-12-25 14:24:19 - ID:FARM01 A:+94700000001 B:+94700000002 C: Sensors: DHT DS18B20 SOIL Supply:4.79V`
+- **SENSOR**: `2026-12-25 14:24:19 - ID:FARM01 Current: DHT H:65.2% T:28.4C; DS18B20 T:27.8C; Soil:45.3%; `
 
 ## MQTT Integration
 When the MQTT DIP switch is enabled (DIP Switch 5), the system will:
 
 1. **Automatic Publishing**: After sending SMS data, automatically publish sensor data to MQTT
 2. **MQTT Broker**: Uses test.mosquitto.org on port 1883 (public test broker)
-3. **Topic Structure**: `sensors/stm32/{customer_id}`
+3. **Topic Structure**: `zektopic/sensors/stm32/{customer_id}`
 4. **Data Format**: JSON payload with sensor readings and metadata
 5. **Manual Testing**: Use `MQTT` SMS command to test publishing
 
@@ -257,4 +112,4 @@ When the MQTT DIP switch is enabled (DIP Switch 5), the system will:
 }
 ```
 
-All configurations are saved to EEPROM and persist across power cycles.
+Phone numbers and customer ID are saved in flash and persist across power cycles.

@@ -3,6 +3,15 @@ Firmware and hardware guide for an open-source, solar-powered agricultural senso
 
 This project is designed for remote environmental monitoring. It periodically reads data from multiple sensors based on DIP switch configuration, aggregates the data, and sends a summary report via SMS to a predefined list of phone numbers. It is optimized for low-power operation, making it suitable for solar or battery-powered deployments.
 
+## Compact Board (V2.0)
+[`Hardware/solar-gsm-board`](Hardware/solar-gsm-board) holds the current board: 53 x 55 mm, 4 layers, with a printed case, gerbers and 3D files. **It has not been built or tested yet.**
+
+- Solder a Blue Pill on top, or fit the bare STM32F103C8T6 parts in the same spot. The same goes for the GSM side: a SIM800L EVB module on top, or a bare SIM800C underneath.
+- A BQ25570 harvests from a small solar panel into two 50 F supercapacitors. No battery. The panel's open-circuit voltage must be 4.6 V or less, so 5 V and 6 V panels do not fit.
+- MOSFETs cut the power to the sensors, the GSM side and the MQ2 heater whenever they are not in use.
+
+Its [README](Hardware/solar-gsm-board/README.md) has the build choices, jumpers, connectors, pin map and first power-up steps. `Hardware/single-layer-modules` is the earlier 131 x 73 mm board; its pins are different.
+
 ## Features
 - **Multi-Sensor Support with DIP Switch Selection**: 
   - DHT11 temperature and humidity sensor

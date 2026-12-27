@@ -98,7 +98,7 @@ Power the soil sensor from its header only: it now runs on 3.3 V, because the mi
 | `production/schematic.pdf`, `assembly-*.pdf` | for reading and hand assembly |
 | `production/erc-report.txt`, `drc-report.txt` | KiCad rule check results |
 | `3d/solar-gsm-sensor.step` | board as a 3D model |
-| `enclosure/` | printed case: STL, STEP and the script that makes them |
+| `enclosure/` | printed case: STL, STEP, the FreeCAD project and the script |
 
 Order the board as 4 layers, 1.6 mm. Smallest track 0.2 mm, smallest gap 0.15 mm, smallest hole 0.3 mm.
 
@@ -112,8 +112,21 @@ About 59 x 75 mm without the mounting ears and 46 mm high. The supercapacitors l
 
 - Print both parts as they are in the STL files, without supports, 0.2 mm layers. PETG or ASA for outdoor use; PLA softens in the sun.
 - Lid: hook the two tongues in first, then two M3 x 8 self-tapping screws.
-- Cables: two PG7 glands, and one 6.5 mm hole for an SMA antenna socket with a U.FL lead. Two more gland holes lower down are closed by a thin skin; cut them out if you need them.
+- **Printed the first lid already?** Its rim has two square corners that catch on the base. Round them off with a file, about 2 mm radius, or print the new lid. The base has not changed.
+- Cables: two PG7 glands, and one 6.5 mm hole for an SMA antenna socket with a U.FL lead. Two more gland holes lower down are closed by a thin skin; cut them out if you need them. A gland nut wider than about 17 mm over its corners hits a lid post, so hold the nut still and turn the gland itself.
 - The case keeps off rain from above but is not sealed. Mount it with the glands facing down and in the shade: heat shortens the life of the supercapacitors.
+
+### Lid corners, fixed
+
+![Corner of the lid rim before and now](renders/case-lid-corner.png)
+
+### FreeCAD
+
+[`enclosure/freecad/solar-gsm-sensor-case.FCStd`](enclosure/freecad/solar-gsm-sensor-case.FCStd) holds the case with the board inside. Double-click **Case lid** to change the corner radius. The rest is a plain solid, which you can cut and add to. `enclosure/case.py` gives the same shape.
+
+![The case in FreeCAD](renders/case-freecad.png)
+
+Checked in FreeCAD 1.1.3: every part is one closed solid, no part of the case touches the board, the glands and the antenna socket fit their holes, and the lid now goes down without touching the base. FreeCAD and CadQuery use the same geometry engine, so this does not replace a test print. Nothing has been printed yet.
 
 ## First power-up
 

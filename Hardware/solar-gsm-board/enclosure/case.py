@@ -47,11 +47,11 @@ KO=[(11.5,12.0),(41.5,12.0)]
 for x,z in KO: base=base.cut(cq.Workplane('XZ',origin=(x,-(yi1-1),z)).circle(6.3).extrude(WALL+1-.6))
 # slots for the lid tongues
 for x in(12,41): base=base.cut(box(x-4.2,x+4.2,yi0-1.5,yi0+.2,Z_IN-4.4,Z_IN-2.0))
-# lid
+# lid (the corners of its rim are rounded like the inside of the base, or the lid would not go down)
 SK=1.6
 lid=box(xi0-WALL-SK-.3,xi1+WALL+SK+.3,yi0-WALL-SK-.3,yi1+WALL+SK+.3,Z_IN-4,Z_IN+2.4).edges('|Z').fillet(5.6).faces('>Z').edges().fillet(1.2)
 lid=lid.cut(box(xi0-WALL-.3,xi1+WALL+.3,yi0-WALL-.3,yi1+WALL+.3,Z_IN-5,Z_IN).edges('|Z').fillet(4.2))
-rim=box(xi0+.25,xi1-.25,yi0+.25,yi1-9.5,Z_IN-4.6,Z_IN+.2).cut(box(xi0+1.85,xi1-1.85,yi0+1.85,yi1-11,Z_IN-6,Z_IN+.1))
+rim=box(xi0+.25,xi1-.25,yi0+.25,yi1-9.5,Z_IN-4.6,Z_IN+.2).edges('|Z and >Y').fillet(1.8).cut(box(xi0+1.85,xi1-1.85,yi0+1.85,yi1-11,Z_IN-6,Z_IN+.1))
 for x in(12,41): rim=rim.union(box(x-3.9,x+3.9,yi0-1.1,yi0+.5,Z_IN-4.1,Z_IN-2.4))
 lid=lid.union(rim)
 for x,y in POST: lid=lid.cut(cq.Workplane('XY',origin=(x,-y,Z_IN-1)).circle(1.7).extrude(5)).cut(cq.Workplane('XY',origin=(x,-y,Z_IN+1.0)).circle(3.1).extrude(3))
